@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/legacy.dart' show StateProvider;
 
 import '../../di/providers.dart';
 import '../../models/ted_talk.dart';
@@ -168,6 +169,9 @@ final tedTalksProvider =
     AsyncNotifierProvider<TedTalksController, TedTalksState>(
       TedTalksController.new,
     );
+
+/// Selected TED topic tag filter (null = all topics).
+final tedTalkTagFilterProvider = StateProvider<String?>((ref) => null);
 
 /// Single talk by slug, kept in sync with the [tedTalksProvider] list.
 final tedTalkByIdProvider = Provider.autoDispose.family<TedTalk?, String>((

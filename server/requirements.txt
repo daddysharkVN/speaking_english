@@ -1,0 +1,11 @@
+# Lightweight API layer (enough to run /health and seed dialogues).
+fastapi
+uvicorn[standard]
+python-multipart
+httpx
+
+# Speech engines (heavy; CPU wheels recommended for torch/torchaudio):
+#   pip install --index-url https://download.pytorch.org/whl/cpu torch torchaudio
+kokoro>=0.9.2
+openai-whisper
+soundfile

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../ui/screens/daily_lesson_screen.dart';
 import '../ui/screens/home_screen.dart';
 import '../ui/screens/lesson_screen.dart';
+import '../ui/screens/office_practice_screen.dart';
 import '../ui/screens/practice_screen.dart';
 import '../ui/screens/speech_screen.dart';
 import '../ui/screens/ted_talks_screen.dart';
@@ -30,6 +31,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
         path: '/practice/:talkId',
         builder: (_, state) =>
             PracticeScreen(talkId: state.pathParameters['talkId']!),
+      ),
+      GoRoute(
+        path: '/office-practice',
+        builder: (_, _) => const OfficePracticeScreen(),
       ),
       GoRoute(
         path: '/speech',

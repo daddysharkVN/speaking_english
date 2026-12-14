@@ -46,3 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# AI server (local venv + TTS cache)
+server/.venv/
+server/cache/

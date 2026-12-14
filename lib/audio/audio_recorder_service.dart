@@ -42,6 +42,15 @@ class AudioRecorderService {
     return filePath;
   }
 
+  /// Directory practice recordings live in (used to rebuild full paths
+  /// for persisted attempts after an app restart).
+  Future<Directory> recordingsDir() async {
+    final baseDir = await getApplicationDocumentsDirectory();
+    final dir = Directory('${baseDir.path}/recordings');
+    if (!await dir.exists()) await dir.create(recursive: true);
+    return dir;
+  }
+
   Future<String?> stopRecording() async {
     return await _recorder.stop();
   }

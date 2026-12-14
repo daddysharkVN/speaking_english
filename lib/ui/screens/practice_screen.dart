@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../audio/reference_audio_service.dart';
+import '../../models/speech_attempt.dart';
 import '../../models/ted_talk.dart';
 import '../../state/speech/speech_controller.dart';
+import '../../state/speech_history/speech_history_controller.dart';
 import '../../state/ted_talks/ted_talks_controller.dart';
+import '../widgets/progress_chart.dart';
 
 /// Speaking practice for one TED Talk: listen to the TTS reference,
 /// record yourself reading the summary, play it back, then optionally
@@ -64,9 +68,15 @@ class _PracticeView extends StatelessWidget {
           const SizedBox(height: 24),
           _ReferenceCard(summary: talk.summary),
           const SizedBox(height: 16),
-          _RecordingCard(talkId: talk.id),
+          _RecordingCard(
+            talkId: talk.id,
+            expectedText: talk.summary,
+            topicKey: talk.topics.isNotEmpty ? talk.topics.first : talk.id,
+          ),
           const SizedBox(height: 16),
           const _ResultCard(),
+          const SizedBox(height: 16),
+          _ProgressSection(talkId: talk.id),
         ],
       ),
     );
@@ -81,9 +91,14 @@ class _ReferenceCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final (isPlaying, rate) = ref.watch(
+    final (isPlaying, isLoading, rate, voice) = ref.watch(
       speechControllerProvider.select(
-        (s) => (s.isReferencePlaying, s.referenceRate),
+        (s) => (
+          s.isReferencePlaying,
+          s.isReferenceLoading,
+          s.referenceRate,
+          s.referenceVoice,
+        ),
       ),
     );
     final controller = ref.read(speechControllerProvider.notifier);
@@ -99,12 +114,48 @@ class _ReferenceCard extends ConsumerWidget {
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 12),
-            FilledButton.icon(
-              onPressed: () => isPlaying
-                  ? controller.pauseReference()
-                  : controller.playReference(summary),
-              icon: Icon(isPlaying ? Icons.pause : Icons.play_arrow),
-              label: Text(isPlaying ? 'Pause reference' : 'Play reference'),
+            Row(
+              children: [
+                FilledButton.icon(
+                  onPressed: () => isPlaying
+                      ? controller.pauseReference()
+                      : controller.playReference(summary),
+                  icon: isLoading
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Icon(isPlaying ? Icons.pause : Icons.play_arrow),
+                  label: Text(
+                    isLoading
+                        ? 'Generating…'
+                        : isPlaying
+                        ? 'Pause reference'
+                        : 'Play reference',
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: DropdownButton<String>(
+                    value: kokoroVoices.contains(voice)
+                        ? voice
+                        : kokoroVoices.first,
+                    isExpanded: true,
+                    underline: const SizedBox.shrink(),
+                    items: [
+                      for (final v in kokoroVoices)
+                        DropdownMenuItem(value: v, child: Text(_voiceLabel(v))),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) controller.setReferenceVoice(v);
+                    },
+                  ),
+                ),
+              ],
             ),
             const SizedBox(height: 12),
             Wrap(
@@ -127,7 +178,13 @@ class _ReferenceCard extends ConsumerWidget {
 
 class _RecordingCard extends ConsumerWidget {
   final String talkId;
-  const _RecordingCard({required this.talkId});
+  final String expectedText;
+  final String topicKey;
+  const _RecordingCard({
+    required this.talkId,
+    required this.expectedText,
+    required this.topicKey,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -138,6 +195,7 @@ class _RecordingCard extends ConsumerWidget {
       isUserPlaying,
       seconds,
       error,
+      autoAnalyze,
     ) = ref.watch(
       speechControllerProvider.select(
         (s) => (
@@ -147,6 +205,7 @@ class _RecordingCard extends ConsumerWidget {
           s.isUserPlaying,
           s.recordingSeconds,
           s.error,
+          s.autoAnalyze,
         ),
       ),
     );
@@ -182,7 +241,13 @@ class _RecordingCard extends ConsumerWidget {
                   FilledButton.icon(
                     onPressed: isAnalyzing
                         ? null
-                        : () => controller.startRecording(fileName: talkId),
+                        : () => controller.startRecording(
+                            fileName: talkId,
+                            expectedText: expectedText,
+                            contentId: talkId,
+                            contentType: 'ted',
+                            topicKey: topicKey,
+                          ),
                     icon: const Icon(Icons.mic),
                     label: const Text('Start recording'),
                   )
@@ -225,6 +290,15 @@ class _RecordingCard extends ConsumerWidget {
                     )
                   : const Icon(Icons.auto_awesome),
               label: Text(isAnalyzing ? 'Analyzing…' : 'Analyze my speaking'),
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Auto-analyze after recording'),
+              subtitle: const Text(
+                'Score and save to your progress history when you stop.',
+              ),
+              value: autoAnalyze,
+              onChanged: controller.setAutoAnalyze,
             ),
             if (error != null) ...[
               const SizedBox(height: 12),
@@ -276,6 +350,72 @@ class _ResultCard extends ConsumerWidget {
     );
   }
 }
+
+class _ProgressSection extends ConsumerWidget {
+  final String talkId;
+  const _ProgressSection({required this.talkId});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final attempts =
+        ref.watch(speechHistoryProvider).value?.byContentId(talkId) ?? const [];
+    if (attempts.isEmpty) return const SizedBox.shrink();
+    final controller = ref.read(speechControllerProvider.notifier);
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Expanded(
+                  child: Text(
+                    'Your progress on this talk',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const ProgressLegend(),
+              ],
+            ),
+            const SizedBox(height: 8),
+            ProgressChart(attempts: attempts),
+            const Divider(height: 24),
+            for (final attempt in attempts.take(3))
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  attempt.status == SpeechAttemptStatus.done
+                      ? 'Pronunciation ${attempt.analysis?.pronunciationScore?.round() ?? '—'} • Fluency ${attempt.analysis?.fluencyScore?.round() ?? '—'} • ${attempt.analysis?.cefr ?? ''}'
+                      : attempt.status == SpeechAttemptStatus.failed
+                      ? 'Analysis failed — tap retry'
+                      : 'Analyzing…',
+                ),
+                subtitle: Text(_formatDate(attempt.createdAt)),
+                trailing: attempt.status == SpeechAttemptStatus.failed
+                    ? IconButton(
+                        icon: const Icon(Icons.refresh),
+                        tooltip: 'Retry analysis',
+                        onPressed: () => controller.retryAttempt(attempt.id),
+                      )
+                    : null,
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _voiceLabel(String voice) => switch (voice) {
+  'af_heart' => 'American Woman 1',
+  'af_bella' => 'American Woman 2',
+  'am_fenrir' => 'American Man',
+  'bf_emma' => 'British Woman',
+  'bm_fable' => 'British Man',
+  _ => voice,
+};
 
 String _formatDuration(int totalSeconds) {
   final minutes = totalSeconds ~/ 60;

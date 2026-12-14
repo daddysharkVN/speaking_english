@@ -73,7 +73,11 @@ class _TedTalksList extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final groups = state.groups;
+    final tagFilter = ref.watch(tedTalkTagFilterProvider);
+    final visibleTalks = tagFilter == null
+        ? state.talks
+        : state.talks.where((t) => t.topics.contains(tagFilter)).toList();
+    final groups = groupTedTalksByMonth(visibleTalks);
     return RefreshIndicator(
       onRefresh: () => ref.read(tedTalksProvider.notifier).refresh(),
       child: CustomScrollView(
@@ -84,6 +88,7 @@ class _TedTalksList extends ConsumerWidget {
             SliverToBoxAdapter(
               child: _OfflineBanner(message: state.refreshError!),
             ),
+          SliverToBoxAdapter(child: _TagFilterBar(talks: state.talks)),
           for (final group in groups) ...[
             SliverToBoxAdapter(
               child: Padding(
@@ -111,6 +116,50 @@ class _TedTalksList extends ConsumerWidget {
             ),
           ],
           const SliverToBoxAdapter(child: SizedBox(height: 24)),
+        ],
+      ),
+    );
+  }
+}
+
+class _TagFilterBar extends ConsumerWidget {
+  final List<TedTalk> talks;
+  const _TagFilterBar({required this.talks});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final selected = ref.watch(tedTalkTagFilterProvider);
+    final counts = <String, int>{};
+    for (final talk in talks) {
+      for (final tag in talk.topics) {
+        counts[tag] = (counts[tag] ?? 0) + 1;
+      }
+    }
+    final tags = counts.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    if (tags.isEmpty) return const SizedBox.shrink();
+    return SizedBox(
+      height: 44,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        children: [
+          ChoiceChip(
+            label: const Text('All topics'),
+            selected: selected == null,
+            onSelected: (_) =>
+                ref.read(tedTalkTagFilterProvider.notifier).state = null,
+          ),
+          const SizedBox(width: 8),
+          for (final entry in tags.take(20)) ...[
+            ChoiceChip(
+              label: Text('${entry.key} (${entry.value})'),
+              selected: selected == entry.key,
+              onSelected: (_) =>
+                  ref.read(tedTalkTagFilterProvider.notifier).state = entry.key,
+            ),
+            const SizedBox(width: 8),
+          ],
         ],
       ),
     );
