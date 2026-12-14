@@ -1,4 +1,10 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Microphone for speaking practice recordings (also merged from the
+         record_android plugin; declared here explicitly for release builds). -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+    <!-- Required in release to fetch TED talks from ted.com GraphQL.
+         Debug/profile manifests already declare it for the Flutter tool. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="ted_speaking_app"
         android:name="${applicationName}"
@@ -36,7 +42,11 @@
          https://developer.android.com/reference/android/content/Intent#ACTION_PROCESS_TEXT.
 
          In particular, this is used by the Flutter engine in io.flutter.plugin.text.ProcessTextPlugin. -->
+    <!-- Required by flutter_tts on Android 11+ to discover TTS engines. -->
     <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.PROCESS_TEXT"/>
             <data android:mimeType="text/plain"/>

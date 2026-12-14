@@ -7,7 +7,7 @@ final dailyLessonProvider = FutureProvider<Lesson>((ref) async {
 });
 
 final lessonByIdProvider =
-    FutureProvider.family<Lesson, String>((ref, lessonId) async {
+    FutureProvider.autoDispose.family<Lesson, String>((ref, lessonId) async {
   return ref.watch(lessonsRepoProvider).getLesson(lessonId);
 });
 

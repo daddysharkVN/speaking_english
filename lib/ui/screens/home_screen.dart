@@ -40,6 +40,15 @@ class HomeScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             ListTile(
+              leading: const Icon(Icons.record_voice_over),
+              title: const Text('TED Talks Speaking Practice'),
+              subtitle: const Text(
+                'Latest talks grouped by month — listen, record, compare',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/ted-talks'),
+            ),
+            ListTile(
               leading: const Icon(Icons.explore),
               title: const Text('Browse TED Topics'),
               subtitle: const Text('Science, Psychology, Leadership & more'),
@@ -49,14 +58,18 @@ class HomeScreen extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.mic),
               title: const Text('Free Speaking Practice'),
-              subtitle: const Text('Record & get instant CEFR pronunciation feedback'),
+              subtitle: const Text(
+                'Record & get instant CEFR pronunciation feedback',
+              ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push('/speech'),
             ),
             ListTile(
               leading: const Icon(Icons.person),
               title: const Text('Progress & Profile'),
-              subtitle: const Text('Track streaks, vocabulary & speaking minutes'),
+              subtitle: const Text(
+                'Track streaks, vocabulary & speaking minutes',
+              ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => context.push('/profile'),
             ),
@@ -66,4 +79,3 @@ class HomeScreen extends StatelessWidget {
     );
   }
 }
-
